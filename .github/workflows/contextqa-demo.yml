@@ -1,0 +1,48 @@
+name: ContextQA Test Plan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:   # manual "Run workflow" button
+
+permissions:
+  contents: read
+
+jobs:
+  contextqa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Run ContextQA test plan 2
+        id: contextqa
+        uses: indivatools/contextqa-ci@v1
+        with:
+          plan-id: '2'                                  # from .../td/1/plans/2/overview
+          token: ${{ secrets.CONTEXTQA_TOKEN }}         # repo secret, see notes
+          # api-url: https://kvtunnel.contextqa.com     # uncomment only if your tenant needs it (see notes)
+          # environment: ''                             # optional: override the plan's default environment
+          wait: 'true'                                  # 'false' = trigger and move on
+          timeout: '3600'                               # seconds to wait for the run
+          poll-interval: '15'
+          fail-on: failure                              # 'never' = report only, don't fail the job
+          junit-path: contextqa-results.xml
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### ContextQA run"
+            echo "- Result: ${{ steps.contextqa.outputs.result }}"
+            echo "- Passed: ${{ steps.contextqa.outputs.passed-count }} / ${{ steps.contextqa.outputs.total-count }}"
+            echo "- Failed: ${{ steps.contextqa.outputs.failed-count }}"
+            echo "- Report: ${{ steps.contextqa.outputs.report-url }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextqa-junit
+          path: contextqa-results.xml
+          if-no-files-found: ignore
